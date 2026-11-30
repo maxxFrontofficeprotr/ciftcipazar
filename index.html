@@ -1,2 +1,468 @@
-<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ÇiftçiPazar V2</title><style>*{box-sizing:border-box}body{margin:0;background:#f4f6ef;color:#203b2c;font:16px system-ui}header{background:#174b32;color:white;padding:20px}header div,main{max-width:1000px;margin:auto}h1{margin:0}main{padding:16px 16px 90px}.hero{background:#e1ebd5;padding:24px;border-radius:20px;margin:12px 0}h2{margin:8px 0}small{color:#607468}input,select,textarea,button{font:inherit;border:1px solid #ccd8cd;border-radius:10px;padding:12px;min-width:0}input,select,textarea{width:100%;background:white}button{cursor:pointer;background:#175c38;color:white}button.light{background:white;color:#175c38}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.cats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:16px 0}.cats button{background:white;color:#175c38;padding:12px 4px;font-size:13px}.cats button.active{background:#175c38;color:white}.emoji{display:block;font-size:30px}article{background:white;border-radius:16px;overflow:hidden;box-shadow:0 2px 10px #173a2110}article img,.placeholder{width:100%;height:155px;object-fit:cover}.placeholder{display:grid;place-items:center;background:#e2ebd7;font-size:58px}.body{padding:12px}h3{font-size:16px;margin:8px 0;overflow-wrap:anywhere}strong{display:block;color:#175c38;font-size:20px}p{overflow-wrap:anywhere}.body button{width:100%;margin-top:6px;padding:8px;font-size:13px}form{display:grid;gap:10px;background:white;padding:16px;border-radius:16px}nav{position:fixed;bottom:0;left:0;right:0;background:white;display:flex;justify-content:center;gap:8px;padding:10px;box-shadow:0 -2px 12px #0001}nav button{font-size:13px}dialog{border:0;border-radius:16px;width:min(94%,500px);max-height:85vh;overflow:auto}dialog::backdrop{background:#0008}a{color:#175c38} @media(min-width:750px){#list{grid-template-columns:repeat(3,1fr)}.cats{grid-template-columns:repeat(6,1fr)}}</style></head><body><header><div><h1>🌱 ÇiftçiPazar</h1>Üreticiden üreticiye</div></header><main><section class="hero"><small>V2 • TEST SÜRÜMÜ</small><h2>Bereketin pazarı burada.</h2><p>Hayvan, ekipman ve tarım ürünlerini keşfet.</p><button id="add">＋ İlan ver</button></section><small>Örnek ilanlar • Kayıtlar yalnızca bu tarayıcıda saklanır.</small><div class="cats" id="cats"></div><input id="q" placeholder="🔍 İlan ara"><div class="grid" style="margin-top:8px"><input id="loc" placeholder="İl veya ilçe"><input id="max" type="number" min="0" placeholder="En yüksek fiyat (TL)"></div><select id="sort" style="margin:8px 0"><option value="new">En yeni</option><option value="low">En düşük fiyat</option><option value="high">En yüksek fiyat</option></select><h2 id="heading">İlanlar</h2><small id="count"></small><section class="grid" id="list"></section></main><nav><button class="light" id="home">⌂ Ana sayfa</button><button class="light" id="favs">♡ Favoriler</button><button id="add2">＋ İlan ver</button></nav><dialog id="dlg"><form id="form"><h2>Yeni ilan</h2><input name="title" required maxlength="100" placeholder="İlan başlığı"><select name="category" id="fc"></select><input name="price" type="number" min="1" required placeholder="Fiyat (TL)"><input name="location" required maxlength="100" placeholder="İl / ilçe"><textarea name="desc" maxlength="1000" placeholder="Açıklama"></textarea><input name="phone" type="tel" placeholder="Telefon (isteğe bağlı)"><label>Fotoğraf (isteğe bağlı)<input name="photo" type="file" accept="image/*"></label><small>Telefon ve fotoğraf bu cihazda saklanır. Gerçek ilan yayını değildir.</small><button>İlanı kaydet</button><button type="button" class="light" id="close">Vazgeç</button></form></dialog><script>
-const $=x=>document.getElementById(x),cats=['Büyükbaş','Küçükbaş','Traktör','Yem ve saman','Tarım ürünleri','Tarla ve arazi'],icons=['🐄','🐑','🚜','🌾','🍎','🏡'];let seed=[{id:1,title:'Simental besilik dana',category:cats[0],price:95000,location:'Gümüşhane / Kelkit',desc:'Örnek ilan'},{id:2,title:'Yonca balyası',category:cats[3],price:350,location:'Erzurum',desc:'Örnek ilan'},{id:3,title:'New Holland TD75',category:cats[2],price:850000,location:'Konya',desc:'Örnek ilan'}];function load(k,d){try{return JSON.parse(localStorage.getItem(k))||d}catch{return d}}let data=load('cp-data',seed),favorites=load('cp-fav',[]),category='',only=false;function save(){try{localStorage.setItem('cp-data',JSON.stringify(data));localStorage.setItem('cp-fav',JSON.stringify(favorites));return true}catch{alert('Cihaz depolama alanı yetersiz. Daha küçük fotoğraf deneyin.');return false}}function node(tag,t){let e=document.createElement(tag);e.textContent=t;return e}function button(t,fn){let b=node('button',t);b.className='light';b.onclick=fn;return b}cats.forEach((c,i)=>{let o=node('option',c);$('fc').append(o);let b=button('',()=>{category=category===c?'':c;render()});let s=node('span',icons[i]);s.className='emoji';b.append(s,node('span',c));$('cats').append(b)});let norm=s=>String(s||'').toLocaleLowerCase('tr');function render(){[...$('cats').children].forEach((b,i)=>b.classList.toggle('active',cats[i]===category));$('heading').textContent=only?'Favorilerim':'İlanlar';let a=data.filter(x=>(!category||x.category===category)&&norm(x.title+' '+x.desc).includes(norm($('q').value))&&norm(x.location).includes(norm($('loc').value))&&(!$('max').value||x.price<=Number($('max').value))&&(!only||favorites.includes(x.id)));if($('sort').value==='low')a.sort((x,y)=>x.price-y.price);else if($('sort').value==='high')a.sort((x,y)=>y.price-x.price);else a.sort((x,y)=>Number(y.id)-Number(x.id));$('count').textContent=a.length+' ilan';$('list').replaceChildren();for(let x of a){let card=node('article',''),body=node('div','');body.className='body';if(x.photo&&/^data:image\/(jpeg|png|webp);base64,/.test(x.photo)){let im=document.createElement('img');im.src=x.photo;im.alt=x.title;card.append(im)}else{let p=node('div',icons[cats.indexOf(x.category)]||'🌱');p.className='placeholder';card.append(p)}body.append(node('small',x.category),node('h3',x.title),node('strong',Number(x.price).toLocaleString('tr-TR')+' TL'),node('p',x.location),node('small',x.desc||''));body.append(button(favorites.includes(x.id)?'♥ Favoriden çıkar':'♡ Favoriye ekle',()=>{favorites=favorites.includes(x.id)?favorites.filter(i=>i!==x.id):[...favorites,x.id];save();render()}));if(x.phone){let p=x.phone.replace(/\D/g,'');if(p.length===11&&p.startsWith('0'))p='90'+p.slice(1);if(p.length===10)p='90'+p;let link=node('a','WhatsApp');link.href='https://wa.me/'+p;link.target='_blank';link.rel='noopener noreferrer';body.append(node('p',''),link)}if(Number(x.id)>3)body.append(button('İlanı sil',()=>{if(confirm('İlan silinsin mi?')){data=data.filter(i=>i.id!==x.id);favorites=favorites.filter(i=>i!==x.id);save();render()}}));card.append(body);$('list').append(card)}}['q','loc','max','sort'].forEach(k=>$(k).oninput=render);$('home').onclick=()=>{only=false;category='';$('q').value=$('loc').value=$('max').value='';render()};$('favs').onclick=()=>{only=true;category='';render()};$('add').onclick=$('add2').onclick=()=>$('dlg').showModal();$('close').onclick=()=>$('dlg').close();async function photo(f){if(!f.size)return '';let url=URL.createObjectURL(f);try{let im=new Image();im.src=url;await im.decode();let c=document.createElement('canvas'),r=Math.min(1,900/Math.max(im.width,im.height));c.width=Math.max(1,Math.round(im.width*r));c.height=Math.max(1,Math.round(im.height*r));c.getContext('2d').drawImage(im,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.75)}finally{URL.revokeObjectURL(url)}}$('form').onsubmit=async e=>{e.preventDefault();let b=e.target.querySelector('button');b.disabled=true;try{let f=new FormData(e.target),x=Object.fromEntries(f);x.photo=await photo(f.get('photo'));x.price=Number(x.price);x.id=Date.now();data.push(x);if(!save()){data.pop();return}e.target.reset();$('dlg').close();$('home').click()}catch{alert('Fotoğraf okunamadı. JPEG veya PNG deneyin.')}finally{b.disabled=false}};render();</script></body></html>
+ <!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ÇiftçiPazar V3</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f6ef;color:#203b2c;font:16px system-ui}
+header{background:#174b32;color:white;padding:20px}
+header div,main{max-width:1000px;margin:auto}
+h1{margin:0}
+main{padding:16px 16px 100px}
+.hero{background:#e1ebd5;padding:24px;border-radius:20px;margin:12px 0}
+h2{margin:8px 0}
+small{color:#607468}
+input,select,textarea,button{font:inherit;border:1px solid #ccd8cd;border-radius:10px;padding:12px;min-width:0}
+input,select,textarea{width:100%;background:white}
+button{cursor:pointer;background:#175c38;color:white}
+button:disabled{opacity:.5}
+button.light{background:white;color:#175c38}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.cats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:16px 0}
+.cats button{background:white;color:#175c38;padding:12px 4px;font-size:13px}
+.cats button.active{background:#175c38;color:white}
+.emoji{display:block;font-size:30px}
+article{background:white;border-radius:16px;overflow:hidden;box-shadow:0 2px 10px #173a2110}
+article img,.placeholder{width:100%;height:155px;object-fit:cover}
+.placeholder{display:grid;place-items:center;background:#e2ebd7;font-size:58px}
+.body{padding:12px}
+h3{font-size:16px;margin:8px 0;overflow-wrap:anywhere}
+strong{display:block;color:#175c38;font-size:20px}
+p{overflow-wrap:anywhere}
+.body button{width:100%;margin-top:6px;padding:8px;font-size:13px}
+form{display:grid;gap:10px;background:white;padding:16px;border-radius:16px}
+nav{position:fixed;bottom:0;left:0;right:0;background:white;display:flex;justify-content:center;gap:5px;padding:10px;box-shadow:0 -2px 12px #0001}
+nav button{font-size:12px;padding:10px 6px}
+dialog{border:0;border-radius:16px;width:min(94%,500px);max-height:85vh;overflow:auto}
+dialog::backdrop{background:#0008}
+a{color:#175c38}
+#status{display:block;margin:12px 0}
+@media(min-width:750px){
+#list{grid-template-columns:repeat(3,1fr)}
+.cats{grid-template-columns:repeat(6,1fr)}
+}
+</style>
+</head>
+<body>
+
+<header>
+<div>
+<h1>🌱 ÇiftçiPazar</h1>
+Üreticiden üreticiye
+</div>
+</header>
+
+<main>
+<section class="hero">
+<small>V3 • ONLINE PAZAR</small>
+<h2>Bereketin pazarı burada.</h2>
+<p>Hayvan, ekipman ve tarım ürünlerini keşfet.</p>
+<button id="add">＋ İlan ver</button>
+<button class="light" id="account">Üye ol / Giriş yap</button>
+</section>
+
+<small id="status">Veritabanına bağlanılıyor...</small>
+
+<div class="cats" id="cats"></div>
+<input id="q" placeholder="🔍 İlan ara">
+
+<div class="grid" style="margin-top:8px">
+<input id="loc" placeholder="İl veya ilçe">
+<input id="max" type="number" min="0" placeholder="En yüksek fiyat (TL)">
+</div>
+
+<select id="sort" style="margin:8px 0">
+<option value="new">En yeni</option>
+<option value="low">En düşük fiyat</option>
+<option value="high">En yüksek fiyat</option>
+</select>
+
+<h2 id="heading">İlanlar</h2>
+<small id="count"></small>
+<section class="grid" id="list"></section>
+</main>
+
+<nav>
+<button class="light" id="home">⌂ Ana sayfa</button>
+<button class="light" id="favs">♡ Favoriler</button>
+<button id="add2">＋ İlan ver</button>
+<button class="light" id="mine">İlanlarım</button>
+</nav>
+
+<dialog id="auth">
+<form id="authForm">
+<h2>ÇiftçiPazar Üyelik</h2>
+<input name="email" type="email" required placeholder="E-posta">
+<input name="password" type="password" minlength="8" required placeholder="Şifre (en az 8 karakter)">
+<button type="submit" value="login">Giriş yap</button>
+<button type="submit" value="signup" class="light">Yeni üye ol</button>
+<button type="button" class="light" id="authClose">Kapat</button>
+</form>
+</dialog>
+
+<dialog id="dlg">
+<form id="form">
+<h2>Yeni ilan</h2>
+<input name="baslik" required maxlength="100" placeholder="İlan başlığı">
+<select name="kategori" id="fc"></select>
+<input name="fiyat" type="number" min="1" required placeholder="Fiyat (TL)">
+<input name="il" required maxlength="50" placeholder="İl">
+<input name="ilce" required maxlength="50" placeholder="İlçe">
+<textarea name="aciklama" maxlength="1000" placeholder="Açıklama"></textarea>
+<input name="telefon" type="tel" placeholder="Telefon (isteğe bağlı)">
+<label>Ürün fotoğrafı
+<input name="photo" type="file" accept="image/*">
+</label>
+<label>
+<input style="width:auto" type="checkbox" required>
+İlan bilgilerimin ve varsa telefon numaramın herkese açık yayınlanmasını kabul ediyorum.
+</label>
+<button>İlanı yayınla</button>
+<button type="button" class="light" id="close">Vazgeç</button>
+</form>
+</dialog>
+
+<script>
+const db = window.supabase.createClient(
+'https://paelmsqcqvkxfjrnthko.supabase.co',
+'sb_publishable_Y-Nb2-vTgjCgrqg5XDHQyA_LiTzlrch'
+);
+
+const $=x=>document.getElementById(x);
+const cats=['Büyükbaş','Küçükbaş','Traktör','Yem ve saman','Tarım ürünleri','Tarla ve arazi'];
+const icons=['🐄','🐑','🚜','🌾','🍎','🏡'];
+
+let data=[],user=null,category='',mode='all';
+let favorites=[];
+try{
+favorites=JSON.parse(localStorage.getItem('cp-fav')||'[]');
+if(!Array.isArray(favorites))favorites=[];
+}catch{}
+
+function saveFav(){
+try{
+localStorage.setItem('cp-fav',JSON.stringify(favorites));
+}catch{}
+}
+
+function node(tag,t){
+let e=document.createElement(tag);
+e.textContent=t;
+return e;
+}
+
+function button(t,fn){
+let b=node('button',t);
+b.className='light';
+b.onclick=fn;
+return b;
+}
+
+cats.forEach((c,i)=>{
+$('fc').append(node('option',c));
+let b=button('',()=>{
+category=category===c?'':c;
+render();
+});
+let s=node('span',icons[i]);
+s.className='emoji';
+b.append(s,node('span',c));
+$('cats').append(b);
+});
+
+const norm=s=>String(s||'').toLocaleLowerCase('tr');
+
+async function refresh(){
+$('status').textContent='İlanlar yükleniyor...';
+const {data:rows,error}=await db
+.from('ilanlar')
+.select('*')
+.order('created_at',{ascending:false})
+.limit(200);
+
+if(error){
+$('status').textContent='Bağlantı hatası: '+error.message;
+return;
+}
+
+data=rows||[];
+$('status').textContent='● Veritabanı bağlantısı aktif';
+render();
+}
+
+function updateAccount(){
+$('account').textContent=user?'Çıkış yap':'Üye ol / Giriş yap';
+render();
+}
+
+async function init(){
+const {data:sessionData}=await db.auth.getSession();
+user=sessionData.session?.user||null;
+updateAccount();
+await refresh();
+}
+
+db.auth.onAuthStateChange((event,session)=>{
+user=session?.user||null;
+updateAccount();
+});
+
+$('account').onclick=async()=>{
+if(user){
+if(confirm('Çıkış yapmak istiyor musunuz?')){
+const {error}=await db.auth.signOut();
+if(error)alert(error.message);
+else{
+mode='all';
+render();
+}
+}
+}else $('auth').showModal();
+};
+
+$('authClose').onclick=()=>$('auth').close();
+
+$('authForm').onsubmit=async e=>{
+e.preventDefault();
+let f=new FormData(e.target);
+let email=f.get('email');
+let password=f.get('password');
+let signup=e.submitter?.value==='signup';
+let buttons=e.target.querySelectorAll('button');
+buttons.forEach(b=>b.disabled=true);
+
+try{
+let result=signup
+?await db.auth.signUp({
+email,password,
+options:{emailRedirectTo:location.origin+location.pathname}
+})
+:await db.auth.signInWithPassword({email,password});
+
+if(result.error)throw result.error;
+
+if(signup&&!result.data.session){
+alert('E-posta adresinize gönderilen doğrulama bağlantısını açın. Ardından giriş yapın.');
+}else{
+user=result.data.user;
+updateAccount();
+alert('Giriş başarılı!');
+}
+
+$('auth').close();
+e.target.reset();
+}catch(err){
+alert(err.message);
+}finally{
+buttons.forEach(b=>b.disabled=false);
+}
+};
+
+function render(){
+[...$('cats').children].forEach((b,i)=>
+b.classList.toggle('active',cats[i]===category));
+
+$('heading').textContent=
+mode==='fav'?'Favorilerim':
+mode==='mine'?'İlanlarım':'İlanlar';
+
+let a=data.filter(x=>
+(!category||x.kategori===category)&&
+norm(x.baslik+' '+(x.aciklama||'')).includes(norm($('q').value))&&
+norm(x.il+' '+x.ilce).includes(norm($('loc').value))&&
+(!$('max').value||Number(x.fiyat)<=Number($('max').value))&&
+(mode!=='fav'||favorites.includes(x.id))&&
+(mode!=='mine'||(user&&x.user_id===user.id))
+);
+
+if($('sort').value==='low')
+a.sort((x,y)=>x.fiyat-y.fiyat);
+else if($('sort').value==='high')
+a.sort((x,y)=>y.fiyat-x.fiyat);
+else
+a.sort((x,y)=>new Date(y.created_at)-new Date(x.created_at));
+
+$('count').textContent=a.length+' ilan';
+$('list').replaceChildren();
+
+if(!a.length){
+$('list').append(node('p','Henüz ilan bulunmuyor.'));
+}
+
+for(let x of a){
+let card=node('article','');
+let body=node('div','');
+body.className='body';
+
+if(x.fotograf&&/^data:image\/(jpeg|png|webp);base64,/.test(x.fotograf)){
+let im=document.createElement('img');
+im.src=x.fotograf;
+im.alt=x.baslik;
+im.loading='lazy';
+card.append(im);
+}else{
+let p=node('div',icons[cats.indexOf(x.kategori)]||'🌱');
+p.className='placeholder';
+card.append(p);
+}
+
+body.append(
+node('small',x.kategori),
+node('h3',x.baslik),
+node('strong',Number(x.fiyat).toLocaleString('tr-TR')+' TL'),
+node('p',x.il+' / '+x.ilce),
+node('small',x.aciklama||'')
+);
+
+body.append(button(
+favorites.includes(x.id)?'♥ Favoriden çıkar':'♡ Favoriye ekle',
+()=>{
+favorites=favorites.includes(x.id)
+?favorites.filter(i=>i!==x.id)
+:[...favorites,x.id];
+saveFav();
+render();
+}
+));
+
+if(x.telefon){
+let p=x.telefon.replace(/\D/g,'');
+if(p.length===11&&p.startsWith('0'))p='90'+p.slice(1);
+if(p.length===10)p='90'+p;
+if(/^[1-9]\d{9,14}$/.test(p)){
+let link=node('a','WhatsApp ile iletişim');
+link.href='https://wa.me/'+p;
+link.target='_blank';
+link.rel='noopener noreferrer';
+body.append(node('p',''),link);
+}
+}
+
+if(user&&x.user_id===user.id){
+body.append(button('İlanı sil',async()=>{
+if(!confirm('İlan silinsin mi?'))return;
+
+const {error}=await db
+.from('ilanlar')
+.delete()
+.eq('id',x.id)
+.eq('user_id',user.id);
+
+if(error)alert(error.message);
+else await refresh();
+}));
+}
+
+card.append(body);
+$('list').append(card);
+}
+}
+
+['q','loc','max','sort'].forEach(k=>$(k).oninput=render);
+
+$('home').onclick=()=>{
+mode='all';
+category='';
+$('q').value=$('loc').value=$('max').value='';
+render();
+};
+
+$('favs').onclick=()=>{
+mode='fav';
+category='';
+render();
+};
+
+$('mine').onclick=()=>{
+if(!user)return $('auth').showModal();
+mode='mine';
+category='';
+render();
+};
+
+$('add').onclick=$('add2').onclick=()=>{
+if(!user){
+alert('İlan vermek için üye olmanız gerekiyor.');
+$('auth').showModal();
+}else $('dlg').showModal();
+};
+
+$('close').onclick=()=>$('dlg').close();
+
+async function photo(f){
+if(!f||!f.size)return '';
+if(f.size>10000000)throw new Error('Fotoğraf 10 MB altında olmalı.');
+
+let url=URL.createObjectURL(f);
+try{
+let im=new Image();
+im.src=url;
+await im.decode();
+let c=document.createElement('canvas');
+let r=Math.min(1,700/Math.max(im.width,im.height));
+c.width=Math.max(1,Math.round(im.width*r));
+c.height=Math.max(1,Math.round(im.height*r));
+c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+let result=c.toDataURL('image/jpeg',.65);
+if(result.length>500000)
+throw new Error('Daha küçük bir fotoğraf seçin.');
+return result;
+}finally{
+URL.revokeObjectURL(url);
+}
+}
+
+$('form').onsubmit=async e=>{
+e.preventDefault();
+if(!user)return alert('Önce giriş yapın.');
+
+let b=e.target.querySelector('button');
+b.disabled=true;
+b.textContent='Yayınlanıyor...';
+
+try{
+let f=new FormData(e.target);
+let x={
+id:crypto.randomUUID(),
+user_id:user.id,
+baslik:f.get('baslik').trim(),
+kategori:f.get('kategori'),
+fiyat:Number(f.get('fiyat')),
+il:f.get('il').trim(),
+ilce:f.get('ilce').trim(),
+aciklama:f.get('aciklama').trim(),
+telefon:f.get('telefon').trim(),
+fotograf:await photo(f.get('photo')),
+created_at:new Date().toISOString()
+};
+
+if(!x.baslik||!x.il||!x.ilce||x.fiyat<=0)
+throw new Error('Zorunlu alanları doldurun.');
+
+const {error}=await db.from('ilanlar').insert(x);
+
+if(error)throw error;
+
+e.target.reset();
+$('dlg').close();
+$('home').click();
+await refresh();
+alert('İlanınız başarıyla yayınlandı!');
+
+}catch(err){
+alert('İlan yayınlanamadı: '+err.message);
+}finally{
+b.disabled=false;
+b.textContent='İlanı yayınla';
+}
+};
+
+init().catch(err=>{
+$('status').textContent='Bağlantı hatası: '+err.message;
+});
+</script>
+</body>
+</html>
