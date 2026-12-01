@@ -463,6 +463,187 @@ b.textContent='İlanı yayınla';
 init().catch(err=>{
 $('status').textContent='Bağlantı hatası: '+err.message;
 });
+ // CiftciPazar V4 - Coklu fotograf
+
+const bucketV4 = 'ilan-fotograflari';
+const fileV4 = $('form').querySelector('[name="photo"]');
+
+fileV4.multiple = true;
+fileV4.accept = 'image/jpeg,image/png,image/webp';
+fileV4.parentElement.firstChild.textContent =
+'Ürün fotoğrafları (en fazla 5 adet) ';
+
+fileV4.onchange = () => {
+  if(fileV4.files.length > 5){
+    alert('En fazla 5 fotoğraf seçebilirsiniz.');
+    fileV4.value = '';
+  }
+};
+
+$('form').onsubmit = async e => {
+  e.preventDefault();
+  if(!user) return alert('Önce giriş yapın.');
+
+  const b = e.target.querySelector('button');
+  const uid = user.id;
+  const id = crypto.randomUUID();
+  const paths = [];
+  const urls = [];
+  let saved = false;
+
+  b.disabled = true;
+  b.textContent = 'Yükleniyor...';
+
+  try {
+    const f = new FormData(e.target);
+    const files = [...fileV4.files];
+
+    const x = {
+      id: id,
+      user_id: uid,
+      baslik: f.get('baslik').trim(),
+      kategori: f.get('kategori'),
+      fiyat: Number(f.get('fiyat')),
+      il: f.get('il').trim(),
+      ilce: f.get('ilce').trim(),
+      aciklama: f.get('aciklama').trim(),
+      telefon: f.get('telefon').trim(),
+      fotograf: '',
+      fotograflar: [],
+      created_at: new Date().toISOString()
+    };
+
+    if(!x.baslik || !x.il || !x.ilce ||
+       !Number.isFinite(x.fiyat) || x.fiyat <= 0)
+      throw new Error('Zorunlu alanları doldurun.');
+
+    if(files.length > 5)
+      throw new Error('En fazla 5 fotoğraf.');
+
+    for(const file of files){
+      const encoded = await photo(file);
+      const blob = await (await fetch(encoded)).blob();
+
+      const path = uid + '/' + id + '/' +
+        crypto.randomUUID() + '.jpg';
+
+      const {error} = await db.storage
+        .from(bucketV4)
+        .upload(path, blob, {
+          contentType: 'image/jpeg',
+          upsert: false
+        });
+
+      if(error) throw error;
+
+      paths.push(path);
+
+      const {data: pub} = db.storage
+        .from(bucketV4)
+        .getPublicUrl(path);
+
+      urls.push(pub.publicUrl);
+    }
+
+    x.fotograflar = urls;
+
+    const {error} = await db
+      .from('ilanlar').insert(x);
+
+    if(error) throw error;
+    saved = true;
+
+    e.target.reset();
+    $('dlg').close();
+    $('home').click();
+    await refresh();
+
+    alert('İlan başarıyla yayınlandı!');
+
+  } catch(err){
+    if(!saved && paths.length){
+      await db.storage.from(bucketV4).remove(paths);
+    }
+    alert('Hata: ' + err.message);
+  } finally {
+    b.disabled = false;
+    b.textContent = 'İlanı yayınla';
+  }
+};
+
+const eskiRenderV4 = render;
+
+render = function(){
+  eskiRenderV4();
+
+  const prefix =
+    'https://paelmsqcqvkxfjrnthko.supabase.co/storage/v1/object/public/ilan-fotograflari/';
+
+  for(const card of $('list').querySelectorAll('article')){
+    const title = card.querySelector('h3');
+    if(!title) continue;
+
+    const x = data.find(item =>
+      item.baslik === title.textContent &&
+      card.querySelector('strong').textContent ===
+      Number(item.fiyat).toLocaleString('tr-TR')+' TL' &&
+      card.querySelector('.body p').textContent ===
+      item.il+' / '+item.ilce
+    );
+
+    if(!x) continue;
+
+    const photos = (Array.isArray(x.fotograflar)
+      ? x.fotograflar : []).filter(url =>
+        typeof url === 'string' &&
+        url.startsWith(prefix)
+      );
+
+    if(!photos.length) continue;
+
+    let index = 0;
+    const gallery = document.createElement('div');
+    gallery.style.position = 'relative';
+
+    const img = document.createElement('img');
+    img.src = photos[0];
+    img.alt = x.baslik;
+    img.loading = 'lazy';
+    gallery.append(img);
+
+    if(photos.length > 1){
+      const controls = document.createElement('div');
+      controls.style.cssText =
+        'display:flex;align-items:center;justify-content:space-between;padding:5px';
+
+      const counter = node('small','1 / '+photos.length);
+
+      function move(n){
+        index = (index+n+photos.length)%photos.length;
+        img.src = photos[index];
+        counter.textContent =
+          (index+1)+' / '+photos.length;
+      }
+
+      controls.append(
+        button('❮',()=>move(-1)),
+        counter,
+        button('❯',()=>move(1))
+      );
+
+      gallery.append(controls);
+    }
+
+    card.firstElementChild.replaceWith(gallery);
+  }
+};
+
+document.title = 'ÇiftçiPazar V4';
+document.querySelector('.hero small').textContent =
+'V4 • ONLINE PAZAR';
+
+render();
 </script>
 </body>
 </html>
+
