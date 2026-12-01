@@ -888,6 +888,63 @@ function openDetailV6(x){
       );
     },'#168b49');
   }
+}
+if(x.user_id){
+  addAction('👤 Satıcı profili',async()=>{
+
+    const {data:rows,error} = await db
+      .from('ilanlar')
+      .select('id,baslik,fiyat')
+      .eq('user_id',x.user_id)
+      .order('created_at',{ascending:false});
+
+    if(error){
+      alert('Satıcı bilgileri yüklenemedi.');
+      return;
+    }
+
+    detailV6.replaceChildren();
+
+    detailV6.append(
+      node('h2','👤 Satıcı profili'),
+      node('p','ÇiftçiPazar üyesi'),
+      node('p','Toplam ilan: '+rows.length),
+      node('h3','Satıcının diğer ilanları')
+    );
+
+    const others = rows.filter(
+      item => item.id !== x.id
+    );
+
+    if(!others.length){
+      detailV6.append(
+        node('p','Başka ilan bulunmuyor.')
+      );
+    }
+
+    others.forEach(item=>{
+      const b = button(
+        item.baslik+' - '+
+        Number(item.fiyat).toLocaleString('tr-TR')+' TL',
+        ()=>findDetailV6(item.id)
+      );
+
+      b.style.cssText =
+        'display:block;width:100%;margin:10px 0';
+
+      detailV6.append(b);
+    });
+
+    addAction('← İlana dön',()=>{
+      openDetailV6(x);
+    },'#175c38');
+
+    addAction('Kapat',()=>{
+      detailV6.close();
+    },'#64748b');
+
+  },'#2563eb');
+}
 
   addAction('🔗 İlanı paylaş',async()=>{
     const url = new URL(location.href);
@@ -957,9 +1014,9 @@ styleV6.textContent =
   '#list article img,#list article h3{cursor:pointer}';
 document.head.append(styleV6);
 
-document.title = 'ÇiftçiPazar V6';
+document.title = 'ÇiftçiPazar V7';
 document.querySelector('.hero small').textContent =
-  'V6 • ONLINE PAZAR';
+  'V7 • ONLINE PAZAR';
 
 const sharedIdV6 =
   new URLSearchParams(location.search).get('ilan');
@@ -967,6 +1024,7 @@ const sharedIdV6 =
 if(sharedIdV6){
   findDetailV6(sharedIdV6);
 }
+ 
 </script>
 </body>
 </html>
