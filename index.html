@@ -791,6 +791,182 @@ document.querySelector('.hero small').textContent =
 'V5 • ONLINE PAZAR';
 
 render();
+ // CiftciPazar V6 - Ilan detaylari
+const detailV6 = document.createElement('dialog');
+detailV6.style.width = 'min(94%,650px)';
+document.body.append(detailV6);
+
+function openDetailV6(x){
+  detailV6.replaceChildren();
+
+  const photos = Array.isArray(x.fotograflar)
+    ? x.fotograflar.filter(Boolean)
+    : [];
+
+  if(!photos.length && x.fotograf){
+    photos.push(x.fotograf);
+  }
+
+  let index = 0;
+
+  if(photos.length){
+    const img = document.createElement('img');
+    img.src = photos[0];
+    img.style.cssText =
+      'width:100%;max-height:400px;object-fit:contain;border-radius:12px';
+
+    detailV6.append(img);
+
+    if(photos.length > 1){
+      const controls = document.createElement('div');
+      controls.style.cssText =
+        'display:flex;justify-content:space-between;align-items:center;margin:10px 0';
+
+      const count = node('small','1 / '+photos.length);
+
+      function move(n){
+        index = (index+n+photos.length)%photos.length;
+        img.src = photos[index];
+        count.textContent = (index+1)+' / '+photos.length;
+      }
+
+      controls.append(
+        button('❮',()=>move(-1)),
+        count,
+        button('❯',()=>move(1))
+      );
+
+      detailV6.append(controls);
+    }
+  }
+
+  detailV6.append(
+    node('small',x.kategori || ''),
+    node('h2',x.baslik || ''),
+    node('strong',Number(x.fiyat).toLocaleString('tr-TR')+' TL'),
+    node('p','📍 '+(x.il || '')+' / '+(x.ilce || ''))
+  );
+
+  if(x.created_at){
+    detailV6.append(
+      node('small','İlan tarihi: '+
+        new Date(x.created_at).toLocaleDateString('tr-TR'))
+    );
+  }
+
+  detailV6.append(
+    node('h3','İlan açıklaması'),
+    node('p',x.aciklama || '')
+  );
+
+  function addAction(label,action,color){
+    const b = button(label,action);
+    b.style.cssText =
+      'display:block;width:100%;margin:10px 0;background:'+
+      color+';color:white';
+    detailV6.append(b);
+  }
+
+  let phone = String(x.telefon || '').replace(/\D/g,'');
+
+  if(phone.length === 11 && phone.startsWith('0')){
+    phone = '90'+phone.slice(1);
+  }else if(phone.length === 10){
+    phone = '90'+phone;
+  }
+
+  if(/^90\d{10}$/.test(phone)){
+    addAction('📞 Satıcıyı ara',()=>{
+      location.href = 'tel:+'+phone;
+    },'#175c38');
+
+    addAction('WhatsApp ile iletişime geç',()=>{
+      window.open(
+        'https://wa.me/'+phone+'?text='+
+        encodeURIComponent('Merhaba, '+x.baslik+' ilanınız hakkında bilgi almak istiyorum.'),
+        '_blank','noopener,noreferrer'
+      );
+    },'#168b49');
+  }
+
+  addAction('🔗 İlanı paylaş',async()=>{
+    const url = new URL(location.href);
+    url.searchParams.set('ilan',x.id);
+
+    try{
+      if(navigator.share){
+        await navigator.share({
+          title:x.baslik,
+          url:url.href
+        });
+      }else{
+        await navigator.clipboard.writeText(url.href);
+        alert('İlan bağlantısı kopyalandı.');
+      }
+    }catch(e){
+      if(e.name !== 'AbortError'){
+        prompt('İlan bağlantısı:',url.href);
+      }
+    }
+  },'#175c38');
+
+  addAction('Kapat',()=>detailV6.close(),'#607468');
+
+  detailV6.showModal();
+}
+
+async function findDetailV6(id){
+  const {data:row,error} = await db
+    .from('ilanlar')
+    .select('*')
+    .eq('id',id)
+    .maybeSingle();
+
+  if(error || !row){
+    alert('İlan bulunamadı.');
+    return;
+  }
+
+  openDetailV6(row);
+}
+
+document.addEventListener('click',async e=>{
+  const card = e.target.closest('#list article');
+
+  if(!card || e.target.closest('button,a')) return;
+
+  const title = card.querySelector('h3');
+  if(!title) return;
+
+  const {data:rows,error} = await db
+    .from('ilanlar')
+    .select('*')
+    .eq('baslik',title.textContent.trim())
+    .limit(2);
+
+  if(error || !rows || rows.length !== 1){
+    alert('İlan detayları açılamadı.');
+    return;
+  }
+
+  openDetailV6(rows[0]);
+});
+
+const styleV6 = document.createElement('style');
+styleV6.textContent =
+  '#list article img,#list article h3{cursor:pointer}';
+document.head.append(styleV6);
+
+document.title = 'ÇiftçiPazar V6';
+document.querySelector('.hero small').textContent =
+  'V6 • ONLINE PAZAR';
+
+const sharedIdV6 =
+  new URLSearchParams(location.search).get('ilan');
+
+if(sharedIdV6){
+  findDetailV6(sharedIdV6);
+}
 </script>
 </body>
 </html>
