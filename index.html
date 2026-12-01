@@ -643,6 +643,154 @@ document.querySelector('.hero small').textContent =
 'V4 • ONLINE PAZAR';
 
 render();
+// CiftciPazar V5 - Ilan duzenleme
+
+const editDlg = document.createElement('dialog');
+
+editDlg.innerHTML = `
+<form id="editForm">
+<h2>İlanı düzenle</h2>
+<label>İlan başlığı</label>
+<input name="baslik" required maxlength="100">
+<label>Kategori</label>
+<select name="kategori"></select>
+<label>Fiyat (TL)</label>
+<input name="fiyat" type="number" min="1" required>
+<label>İl</label>
+<input name="il" required maxlength="50">
+<label>İlçe</label>
+<input name="ilce" required maxlength="50">
+<label>Açıklama</label>
+<textarea name="aciklama" maxlength="1000"></textarea>
+<label>Telefon</label>
+<input name="telefon" type="tel">
+<label>
+<input type="checkbox" required style="width:auto">
+Bilgilerimin herkese açık yayınlanmasını kabul ediyorum.
+</label>
+<button type="submit">Değişiklikleri kaydet</button>
+<button type="button" id="editClose" class="light">Vazgeç</button>
+</form>
+`;
+
+document.body.append(editDlg);
+
+const editForm = $('editForm');
+
+cats.forEach(c=>{
+editForm.elements.kategori.append(node('option',c));
+});
+
+let editingId = null;
+
+function openEdit(x){
+if(!user || x.user_id !== user.id) return;
+
+editingId = x.id;
+editForm.reset();
+
+['baslik','kategori','fiyat','il','ilce',
+'aciklama','telefon'].forEach(k=>{
+editForm.elements[k].value = x[k] ?? '';
+});
+
+editDlg.showModal();
+}
+
+$('editClose').onclick = ()=>editDlg.close();
+
+editForm.onsubmit = async e=>{
+e.preventDefault();
+
+if(!user || !editingId) return;
+
+const b = editForm.querySelector('button');
+b.disabled = true;
+b.textContent = 'Kaydediliyor...';
+
+try{
+const f = new FormData(editForm);
+
+const changes = {
+baslik:f.get('baslik').trim(),
+kategori:f.get('kategori'),
+fiyat:Number(f.get('fiyat')),
+il:f.get('il').trim(),
+ilce:f.get('ilce').trim(),
+aciklama:f.get('aciklama').trim(),
+telefon:f.get('telefon').trim()
+};
+
+if(!changes.baslik || !changes.il ||
+!changes.ilce || changes.fiyat<=0){
+throw new Error('Zorunlu alanları doldurun.');
+}
+
+const {data:updated,error} = await db
+.from('ilanlar')
+.update(changes)
+.eq('id',editingId)
+.eq('user_id',user.id)
+.select('id')
+.single();
+
+if(error) throw error;
+if(!updated) throw new Error('İlan güncellenemedi.');
+
+editDlg.close();
+await refresh();
+
+alert('İlanınız başarıyla güncellendi!');
+
+}catch(err){
+alert('Güncelleme hatası: '+err.message);
+}finally{
+b.disabled = false;
+b.textContent = 'Değişiklikleri kaydet';
+}
+};
+
+const manageDlg = document.createElement('dialog');
+document.body.append(manageDlg);
+
+const manageButton = button('✏️ İlan düzenle',async()=>{
+if(!user) return $('auth').showModal();
+
+const {data:rows,error} = await db
+.from('ilanlar')
+.select('*')
+.eq('user_id',user.id)
+.order('created_at',{ascending:false});
+
+if(error) return alert(error.message);
+
+manageDlg.replaceChildren(node('h2','İlanlarımı düzenle'));
+
+if(!rows.length){
+manageDlg.append(node('p','Henüz ilanınız yok.'));
+}
+
+rows.forEach(x=>{
+const item = button('✏️ '+x.baslik,()=>{
+manageDlg.close();
+openEdit(x);
+});
+item.style.cssText = 'display:block;width:100%;margin:8px 0';
+manageDlg.append(item);
+});
+
+manageDlg.append(button('Kapat',()=>manageDlg.close()));
+manageDlg.showModal();
+});
+
+manageButton.style.margin = '8px';
+document.querySelector('.hero').append(manageButton);
+
+document.title = 'ÇiftçiPazar V5';
+document.querySelector('.hero small').textContent =
+'V5 • ONLINE PAZAR';
+
+render();
 </script>
 </body>
 </html>
